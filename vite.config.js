@@ -19,6 +19,7 @@ export default defineConfig({
     vueDevTools(),
     pdfAssets(),
   ],
+  base: '/digital-menu/',
   resolve: {
     alias: {
       '@': fileURLToPath(new URL('./src', import.meta.url)),

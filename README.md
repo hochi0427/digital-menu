@@ -21,6 +21,8 @@ npm run preview
 
 Set the repository's **Settings → Pages → Build and deployment → Source** to **GitHub Actions**, then run **Deploy to GitHub Pages** from the **Actions** tab on the default branch. The workflow builds and uploads only `dist` and sets Vite's asset base from the Pages site path.
 
+If Pages already publishes from the `gh-pages` branch, use `npm run deploy`. Its predeploy step builds in GitHub Pages mode with the repository base from `vite.config.js`.
+
 On Pages, open `https://<owner>.github.io/<repository>/#/demo` for the original Din Tai Fung demo. The workspace is at `#/admin`, its full preview is at `#/admin/preview`, and saved local links use `#/menu/local/<id>`. Hash routing lets these URLs open directly and survive refreshes on static hosting. Local development still uses paths such as `/demo` and `/admin`.
 
 To build and preview the Pages variant locally, run `npm run build:pages -- --base /<repository>/` followed by `npm run preview -- --base /<repository>/`. Use `/` as the base when the site is hosted at the domain root.
