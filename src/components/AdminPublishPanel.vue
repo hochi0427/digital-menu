@@ -98,7 +98,6 @@ async function generateQrCode() {
     <button type="button" class="admin-secondary" @click="copyLink">Copy Link</button>
     <a :href="localUrl" target="_blank" rel="noopener noreferrer">Open local link</a>
    </div>
-   <p class="admin-notice">This link and its QR code work only in this browser.</p>
    <p class="admin-muted">Generate a new link after editing to capture the latest menu.</p>
   </template>
  </section>
