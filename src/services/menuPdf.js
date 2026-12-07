@@ -60,6 +60,7 @@ async function selectableMenuText(page, signal) {
   let transform = [1, 0, 0, 1, 0, 0]
   const stack = []
   let imageArea = 0
+  const pageArea = viewport.width * viewport.height
   for (const [index, operation] of fnArray.entries()) {
    if (operation === OPS.save) stack.push(transform)
    else if (operation === OPS.restore) transform = stack.pop() ?? transform
@@ -69,10 +70,14 @@ async function selectableMenuText(page, signal) {
    } else if (operation === OPS.paintFormXObjectEnd) transform = stack.pop() ?? transform
    else if (operation === OPS.transform) transform = Util.transform(transform, argsArray[index])
    else if ([OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintImageMaskXObject].includes(operation)) {
-    imageArea += Math.abs(transform[0] * transform[3] - transform[1] * transform[2])
+    const [a, b, c, d] = transform
+    const area = Math.abs(a * d - b * c)
+    imageArea += area
+    if (operation !== OPS.paintImageMaskXObject && area >= pageArea * 0.005 &&
+     Math.min(Math.hypot(a, b), Math.hypot(c, d)) >= 24) return ''
    } else if ([OPS.paintInlineImageXObjectGroup, OPS.paintImageXObjectRepeat].includes(operation)) return ''
   }
-  return imageArea > viewport.width * viewport.height * 0.35 ? '' : text
+  return imageArea > pageArea * 0.35 ? '' : text
  } catch {
   signal.throwIfAborted()
   return ''

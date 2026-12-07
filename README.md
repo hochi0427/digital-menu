@@ -45,29 +45,30 @@ Create a **Node Web Service** from the `main` branch of this repository.
 
 Render supplies `PORT`. The backend binds to `0.0.0.0` on Render and defaults to `127.0.0.1:3001` locally. Enter only the frontend origin for `ALLOWED_ORIGIN`, with no path or trailing slash. CORS controls browser access. A public extraction service does not yet authenticate users.
 
-Once `https://<your-service>.onrender.com/health` returns `{"status":"ok"}`, rebuild GitHub Pages with the public backend URL. For the `gh-pages` branch deploy, use:
+The public Render API URL is set in `.env.production`. For the `gh-pages` branch deploy, use:
 
 ```sh
-VITE_MENU_API_URL=https://your-service.onrender.com npm run deploy
+npm run deploy
 ```
 
-Replace `your-service` with the Render service name before running the command. If you use the GitHub Actions Pages workflow instead, set the repository Actions variable `VITE_MENU_API_URL` to the same URL and rerun **Deploy to GitHub Pages**. Keep the Groq key in Render's server environment.
+The GitHub Actions Pages workflow uses the same default URL. Set `VITE_MENU_API_URL` in the shell or as a repository Actions variable if you need to override it for a deployment. Keep the Groq key in Render's server environment.
 
 ## Restaurant workspace
 
 - `/demo` and `/` show the original bundled Din Tai Fung menu. Imports and local publishing update only the workspace and saved snapshots. `/admin` is the editor, `/admin/preview` is its interactive preview, and `/menu/local/:id` opens a locally saved snapshot.
 - In **Upload**, select or drop PDFs alongside JPG, JPEG, PNG, and WEBP photos, or import a menu JSON. Reorder or remove files before extraction; add more without replacing the existing selection. PDF pages stay in document order. Click a thumbnail to open the rendered page at full size.
 - In **Review & Edit**, update the restaurant and its categories and items. The phone preview starts empty and displays imported or extracted menus as you edit. Drafts save to IndexedDB in the current browser. Preview carts, favorites, and text size do not alter customer settings.
-- Search for a default currency by code or name in restaurant details. Selecting a new currency applies it to all dishes without converting or rounding the stored amounts. Individual currency overrides can be set afterward.
+- Vision extraction can crop clearly matched food photos from uploaded images and rendered PDF pages. Photos are saved with the draft and appear in the live preview. To correct one, open the dish in **Review & Edit** and use **Change File** or **Remove image**. Text-only pages and dishes without a clear photo match can have empty image slots.
+- Search for a default currency by code or name in restaurant details. The dashboard uses USD when the menu has no default currency. Selecting a new currency applies it to all dishes without converting or rounding the stored amounts. Individual currency overrides can be set afterward.
 - In **Publish**, generate a browser-local link and PNG QR code for a validated snapshot. Local links and QR codes work in the browser that saved the snapshot.
 
-The version 1 draft has a `restaurant` record (`name`, `coverImage`, `currency`) and ordered `categories` with ordered `items`. Items have an ID, name, description, price, and image, plus optional item currency and dietary information. Extracted draft entries can carry review notes. IDs should be stable and unique within their type. The importer also accepts the original `{ categories, items }` format with an item's `category` linking to its category ID. Missing prices or currencies stay unset until reviewed; a priced item needs a confirmed currency for the preview cart and export.
+The version 1 draft has a `restaurant` record (`name`, `coverImage`, `currency`) and ordered `categories` with ordered `items`. Items have an ID, name, description, price, and image, plus optional item currency and dietary information. Extracted draft entries can carry review notes. IDs should be stable and unique within their type. The importer also accepts the original `{ categories, items }` format with an item's `category` linking to its category ID. Missing prices stay unset until entered. Dishes without their own currency inherit the menu default.
 
 ### Run Groq Vision extraction locally
 
 1. Install dependencies with `npm install`. Create a root `.env` from `.env.example` if you don't already have one, and set `GROQ_API_KEY` to your Groq key. Do not prefix it with `VITE_` or share the file.
 2. Run `npm run dev:api` in one terminal (Express listens on `127.0.0.1:3001`). Run `npm run dev` in another. Vite proxies `/api` to Express.
-3. Open `/admin` on the Vite Local URL. Upload up to 30 total pages across PDFs and photos (up to 25 MB per original file), then click **Generate**. PDF.js renders every page on-device; unlock password-protected files before uploading. If a preview fails, retry that page or remove its file. If extraction fails, retry the batch without repeating completed pages. Check the thumbnails, duplicate and conflict flags, and mobile preview before creating a local menu link.
+3. Open `/admin` on the Vite Local URL. Upload up to 30 total pages across PDFs and photos (up to 25 MB per original file), then click **Generate**. PDF.js renders every page on-device; unlock password-protected files before uploading. If a preview fails, retry that page or remove its file. If extraction fails, retry the batch without repeating completed pages. Check the thumbnails and mobile preview before creating a local menu link.
 
 `POST /api/menu/extract` accepts one JSON `text` page or one multipart `image` and returns a queue job ID. The dashboard polls `GET /api/menu/extract/:id` and can cancel with `DELETE`. A repeated `X-Menu-Job-Id` for the same submission does not re-run it. PDF.js reconstructs readable text locally; scans use Vision. The backend allows one Groq call at a time, reserves input plus output against a rolling 8,000-token budget, and also honors Groq’s rate headers and `Retry-After`. A 429 is retried up to three times. Oversized or still-truncated pages are split into smaller sections for review, and completed pages and sections are kept for retry in the current dashboard session. Backend logs include redacted provider errors and token counts.
 

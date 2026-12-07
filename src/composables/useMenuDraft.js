@@ -1,5 +1,5 @@
 import { ref, watch } from 'vue'
-import { blankDraft, copyDraft, sampleDraft } from '../data/menu-draft'
+import { blankDraft, copyDraft, sampleDraft, withDefaultMenuCurrency } from '../data/menu-draft'
 import { readDraft, saveDraft } from '../services/menuStorage'
 
 const draft = ref(null)
@@ -21,7 +21,7 @@ async function persist(value) {
 function restoreDraft(saved) {
  if (!saved) return blankDraft()
  const sample = sampleDraft()
- if (JSON.stringify(saved.categories) !== JSON.stringify(sample.categories)) return saved
+ if (JSON.stringify(saved.categories) !== JSON.stringify(sample.categories)) return withDefaultMenuCurrency(saved)
  const empty = blankDraft()
  for (const field of ['name', 'coverImage']) {
   if (saved.restaurant[field] !== sample.restaurant[field]) empty.restaurant[field] = saved.restaurant[field]

@@ -1,10 +1,16 @@
 import cover from '../assets/images/menu-hero.jpg'
 import { categories as sampleCategories, dishThumbnail } from './prototype-menu'
 import { getIngredientTags } from './menu-filters'
+import { defaultMenuCurrency } from './menuCurrency'
 
 export const newMenuId = kind => `${kind}-${Array.from(crypto.getRandomValues(new Uint32Array(3)), value => value.toString(36)).join('-')}`
 export const copyDraft = draft => JSON.parse(JSON.stringify(draft))
-export const blankDraft = () => ({ schemaVersion: 1, restaurant: { name: '', coverImage: '', currency: 'USD' }, categories: [], awaitingImport: true })
+export const blankDraft = () => ({ schemaVersion: 1, restaurant: { name: '', coverImage: '', currency: defaultMenuCurrency }, categories: [], awaitingImport: true })
+
+export function withDefaultMenuCurrency(draft) {
+ if (draft.restaurant.currency?.trim()) return draft
+ return { ...draft, restaurant: { ...draft.restaurant, currency: defaultMenuCurrency } }
+}
 export const hasPreviewMenu = draft => Boolean(draft && !draft.awaitingImport && draft.categories.some(category => category.items.length))
 const coverAsset = 'asset:restaurant-cover'
 const dishAsset = id => `asset:menu/${id}`

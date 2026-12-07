@@ -8,6 +8,8 @@ const paths = {
  'arrow-up': 'M12 19V5m-6 6 6-6 6 6',
  upload: 'M12 16V3m-5 5 5-5 5 5M4 15v5a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-5',
  restaurant: 'M4 3v5a3 3 0 0 0 6 0V3M7 3v18M19 3c-3 1-5 5-5 9h5m0-9v18',
+ categories: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+ dishes: 'M3 18h18M5 18v-2a7 7 0 0 1 14 0v2M12 7V5',
  edit: 'm13 6 5 5M4 20l5-1L20 8a2 2 0 0 0 0-3l-1-1a2 2 0 0 0-3 0L5 15z',
  publish: 'm21 3-7 18-3.5-7.5L3 10l18-7ZM21 3 10.5 13.5',
  image: 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9h.01',

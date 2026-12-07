@@ -81,7 +81,6 @@ async function generateQrCode() {
 </script>
 
 <template>
- <h2>Publish</h2>
  <details v-if="result.errors.length" class="admin-disclosure admin-notice">
   <summary>Menu requirements ({{ result.errors.length }})</summary>
   <ul><li v-for="(problem, index) in result.errors" :key="index">{{ problem }}</li></ul>

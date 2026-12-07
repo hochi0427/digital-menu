@@ -1,20 +1,20 @@
 <script setup>
 import { computed, nextTick, ref, useId } from 'vue'
-import { currencyOptions } from '../data/menuCurrency'
+import { currencyOptions, defaultMenuCurrency } from '../data/menuCurrency'
 import AppIcon from './AppIcon.vue'
 
-const currency = defineModel({ type: String, default: null })
+const currency = defineModel({ type: String, default: defaultMenuCurrency })
 const listId = useId()
 const open = ref(false)
 const query = ref('')
 const highlighted = ref(-1)
-const options = [{ code: '', name: 'Not set' }, ...currencyOptions]
-const selected = computed(() => options.find(option => option.code === (currency.value ?? '')))
-const label = computed(() => selected.value?.code ? `${selected.value.code} — ${selected.value.name}` : currency.value || 'Not set')
+const selectedCode = computed(() => currency.value || defaultMenuCurrency)
+const selected = computed(() => currencyOptions.find(option => option.code === selectedCode.value))
+const label = computed(() => selected.value ? `${selected.value.code} — ${selected.value.name}` : selectedCode.value)
 const normalize = text => text.normalize('NFD').replace(/\p{M}/gu, '').toLocaleLowerCase('en')
 const filtered = computed(() => {
  const words = normalize(query.value).trim().split(/\s+/)
- return options.filter(option => words.every(word => normalize(`${option.code} ${option.name}`).includes(word)))
+ return currencyOptions.filter(option => words.every(word => normalize(`${option.code} ${option.name}`).includes(word)))
 })
 
 function enter() {
@@ -36,7 +36,7 @@ function search(event) {
 }
 
 function choose(option) {
- currency.value = option.code || null
+ currency.value = option.code
  close()
 }
 
@@ -74,9 +74,9 @@ async function move(direction) {
   <ul v-show="open" :id="listId" class="admin-currency-options" role="listbox" aria-label="Currencies">
    <li
     v-for="(option, index) in filtered" :id="`${listId}-option-${index}`" :key="option.code"
-    role="option" :aria-selected="option.code === (currency ?? '')" :class="{ 'is-highlighted': highlighted === index }"
+    role="option" :aria-selected="option.code === selectedCode" :class="{ 'is-highlighted': highlighted === index }"
     @mousedown.prevent @click="choose(option)"
-   ><strong v-if="option.code">{{ option.code }}</strong>{{ option.name }}</li>
+   ><strong>{{ option.code }}</strong>{{ option.name }}</li>
    <li v-if="!filtered.length" class="admin-muted" role="presentation">No currencies match your search.</li>
   </ul>
  </div>

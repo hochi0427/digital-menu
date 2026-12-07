@@ -2,6 +2,7 @@ import assert from 'node:assert/strict'
 import { once } from 'node:events'
 import { test } from 'node:test'
 import { setTimeout as wait } from 'node:timers/promises'
+import sharp from 'sharp'
 import { createMenuApi } from '../server/app.js'
 import { extractionModel, parseExtractedMenu, parseExtractedPages, planMenuExtraction } from '../server/menuExtraction.js'
 import { groqCompletionDiagnostics, groqErrorDiagnostics } from '../server/groqDiagnostics.js'
@@ -246,6 +247,48 @@ test('missing API key returns a helpful setup error', async context => {
  assert.match((await response.json()).error, /GROQ_API_KEY/)
 })
 
+test('crops and matches photos on local and hosted API paths without using model-supplied images', async context => {
+ const photo = color => ({ create: { width: 160, height: 120, channels: 3, background: color } })
+ const page = await sharp({ create: { width: 400, height: 300, channels: 3, background: 'white' } })
+  .composite([
+   { input: await sharp(photo('red')).png().toBuffer(), left: 20, top: 30 },
+   { input: await sharp(photo('blue')).png().toBuffer(), left: 220, top: 30 },
+  ]).png().toBuffer()
+ const items = [
+  { name: 'Tomato soup', photoBox: [50, 100, 450, 500], image: 'https://example.test/ignored' },
+  { name: 'Blueberry tart', photoBox: [550, 100, 950, 500] },
+  { name: 'Tea', photoBox: [-10, 100, 120, 500] },
+  { name: 'Coffee' },
+  { name: 'First ambiguous dish', photoBox: [50, 550, 450, 950] },
+  { name: 'Second ambiguous dish', photoBox: [50, 550, 450, 950] },
+ ]
+ const client = { chat: { completions: { async create(request) {
+  assert.match(request.messages[0].content[0].text, /photoBox.*0–1000/)
+  return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify({ categories: [{ name: 'Lunch', items }] }) } }] }
+ } } } }
+ const allowedOrigin = 'https://hochi0427.github.io'
+ for (const hosted of [false, true]) {
+  const endpoint = await startApi(client, context, {}, { hosted, allowedOrigin })
+  const headers = hosted ? { Origin: allowedOrigin } : {}
+  const done = await finishJob(await upload(endpoint, { content: page, headers }), headers)
+  assert.equal(done.status, 200)
+  const dishes = (await done.json()).menu.categories[0].items
+  for (const [index, channel] of [[0, 0], [1, 2]]) {
+   const dish = dishes[index]
+   assert.equal(dish.name, items[index].name)
+   assert.match(dish.image, /^data:image\/jpeg;base64,/)
+   assert.equal(Object.hasOwn(dish, 'photoBox'), false)
+   const crop = sharp(Buffer.from(dish.image.split(',')[1], 'base64'))
+   const { width, height } = await crop.metadata()
+   assert.deepEqual([width, height], [160, 120])
+   const { channels } = await crop.stats()
+   assert.ok(channels[channel].mean > 240)
+   assert.ok(channels[2 - channel].mean < 12)
+  }
+  assert.ok(dishes.slice(2).every(dish => dish.image === ''))
+ }
+})
+
 test('hosted API allows GitHub Pages preflights, uploads, polling, and cancellation', async context => {
  const origin = 'https://hochi0427.github.io'
  const headers = { Origin: origin }
@@ -293,6 +336,7 @@ test('sends PDF text without images and retries with an explicit higher budget',
  const client = { chat: { completions: { async create(request) {
   budgets.push(request.max_completion_tokens)
   assert.ok(request.messages[0].content.every(part => part.type === 'text'))
+  assert.doesNotMatch(request.messages[0].content[0].text, /photoBox/)
   assert.match(request.messages[0].content.at(-1).text, /Harbor Cafe/)
   return { choices: [{ finish_reason: 'stop', message: { content: budgets.length === 1 ? '{"incomplete":true}' : JSON.stringify(result) } }] }
  } } } }
@@ -310,10 +354,15 @@ test('sends PDF text without images and retries with an explicit higher budget',
 test('queues one page at a time, deduplicates submissions, and waits for the rolling budget', async context => {
  const calls = []
  let allowFirst
+ let markFirstStarted
  const firstRelease = new Promise(resolve => { allowFirst = resolve })
+ const firstStarted = new Promise(resolve => { markFirstStarted = resolve })
  const client = { chat: { completions: { async create(request) {
   calls.push(request.messages[0].content.filter(part => part.type === 'image_url').length)
-  if (calls.length === 1) await firstRelease
+  if (calls.length === 1) {
+   markFirstStarted()
+   await firstRelease
+  }
   return { usage: { total_tokens: 6000 }, choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }
  } } } }
  const endpoint = await startApi(client, context, { windowMs: 150 })
@@ -326,6 +375,7 @@ test('queues one page at a time, deduplicates submissions, and waits for the rol
   const second = await upload(endpoint)
   assert.equal(second.status, 202)
   assert.equal((await second.clone().json()).status, 'waiting')
+  await firstStarted
   assert.deepEqual(calls, [1])
   allowFirst()
   await finishJob(first)

@@ -5,12 +5,11 @@ import AdminFilePicker from '../components/AdminFilePicker.vue'
 import AdminMenuEditor from '../components/AdminMenuEditor.vue'
 import AdminMenuPages from '../components/AdminMenuPages.vue'
 import AdminPublishPanel from '../components/AdminPublishPanel.vue'
-import AdminRestaurantFields from '../components/AdminRestaurantFields.vue'
 import AppIcon from '../components/AppIcon.vue'
 import SuccessAnimation from '../components/SuccessAnimation.vue'
 import { useMenuDraft } from '../composables/useMenuDraft'
 import { useMenuImageExtraction } from '../composables/useMenuImageExtraction'
-import { blankDraft, copyDraft, hasPreviewMenu, validateMenuDraft } from '../data/menu-draft'
+import { blankDraft, copyDraft, hasPreviewMenu, validateMenuDraft, withDefaultMenuCurrency } from '../data/menu-draft'
 import { extractionAvailable, extractionSetupNotice, menuFileKind } from '../services/menuExtraction'
 import '../assets/admin.css'
 
@@ -115,7 +114,7 @@ async function generateMenu() {
   categories: extracted.categories.length,
   dishes: extracted.categories.reduce((count, category) => count + category.items.length, 0),
  }
- draft.value = extracted
+ draft.value = withDefaultMenuCurrency(extracted)
  showStep('edit')
 }
 
@@ -127,7 +126,7 @@ function dropFile(event) {
 function importDraft() {
  if (!pendingImport.value) return
  const filename = selectedFilename.value
- draft.value = pendingImport.value
+ draft.value = withDefaultMenuCurrency(pendingImport.value)
  clearUpload()
  clearPages()
  selectedFilename.value = filename
@@ -173,7 +172,6 @@ onUnmounted(() => {
    <section class="admin-panel admin-stage" aria-label="Menu management">
     <p v-if="saveStatus.startsWith('Could not') || saveStatus.startsWith('Local storage unavailable')" class="admin-error" role="alert">{{ saveStatus }}</p>
     <template v-if="step === 'upload'">
-     <h2 class="admin-section-title"><AppIcon name="upload" />Upload a menu</h2>
      <div class="admin-dropzone" :class="{ 'is-dragging': dragging }" @dragover.prevent="dragging = true" @dragleave="dragging = false" @drop.prevent="dropFile">
       <strong>Drop your menu files here</strong>
       <span>JSON, PDF, JPG, PNG, or WEBP</span>
@@ -212,15 +210,11 @@ onUnmounted(() => {
       </div>
       <p v-if="!extractionAvailable" class="admin-notice">{{ extractionSetupNotice }}</p>
      </section>
-     <h2 class="admin-section-title"><AppIcon name="restaurant" />Restaurant information</h2>
-     <AdminRestaurantFields :draft="draft" />
      <div class="admin-actions">
-      <button type="button" class="primary-button" @click="showStep('edit')">Review & edit</button>
       <button type="button" class="admin-secondary" @click="restart">Restart</button>
      </div>
     </template>
     <template v-else-if="step === 'edit'">
-     <h2>Review & edit</h2>
      <AdminMenuEditor :draft="draft" />
      <div class="admin-actions"><button type="button" class="primary-button" @click="showStep('publish')">Continue to publish</button></div>
     </template>

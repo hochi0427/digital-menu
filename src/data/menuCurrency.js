@@ -4,6 +4,7 @@ const formatters = new Map()
 const plainNumber = new Intl.NumberFormat('en-US', { maximumFractionDigits: 3 })
 
 export const currencyOptions = supported.map(code => ({ code, name: currencyNames.of(code) }))
+export const defaultMenuCurrency = 'USD'
 
 export function formatMenuPrice(amount, currency = 'USD') {
  if (!Number.isFinite(amount)) return 'Price not set'
