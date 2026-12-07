@@ -1,7 +1,8 @@
 import { menuImageLimit, menuImageLimitMessage, menuImageMime } from '../../shared/menuImage'
 
-export const extractionAvailable = import.meta.env.MODE !== 'github-pages'
-export const localExtractionNotice = 'AI extraction requires the local dashboard and Groq server. You can import a menu JSON file here.'
+const apiOrigin = (import.meta.env.VITE_MENU_API_URL || '').trim().replace(/\/+$/, '')
+export const extractionAvailable = Boolean(apiOrigin) || import.meta.env.MODE !== 'github-pages'
+export const extractionSetupNotice = 'AI extraction requires a configured backend. You can import a menu JSON file here.'
 
 export function menuFileKind(file) {
  const mime = file.type.toLowerCase()
@@ -85,7 +86,9 @@ export function splitMenuText(text) {
 
 function checkResponse(response, payload) {
  if (!response.ok) {
-  const error = new Error(payload?.error || 'The extraction server is unavailable. Start it with npm run dev:api and try again.')
+  const error = new Error(payload?.error || (apiOrigin
+   ? 'The hosted extraction server is unavailable. Try again shortly.'
+   : 'The extraction server is unavailable. Start it with npm run dev:api and try again.'))
   error.code = payload?.code
   throw error
  }
@@ -105,9 +108,9 @@ function delayPoll(signal) {
 }
 
 export async function extractMenuBatch(files, { signal, text, extended, sectionDepth, onState } = {}) {
- if (!extractionAvailable) throw new Error(localExtractionNotice)
+ if (!extractionAvailable) throw new Error(extractionSetupNotice)
  const id = Array.from(crypto.getRandomValues(new Uint32Array(4)), value => value.toString(16).padStart(8, '0')).join('')
- const path = '/api/menu/extract'
+ const path = `${apiOrigin}/api/menu/extract`
  const statusPath = `${path}/${id}`
  let body
  const headers = { 'X-Menu-Job-Id': id }

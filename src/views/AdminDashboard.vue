@@ -11,7 +11,7 @@ import SuccessAnimation from '../components/SuccessAnimation.vue'
 import { useMenuDraft } from '../composables/useMenuDraft'
 import { useMenuImageExtraction } from '../composables/useMenuImageExtraction'
 import { blankDraft, copyDraft, hasPreviewMenu, validateMenuDraft } from '../data/menu-draft'
-import { extractionAvailable, localExtractionNotice, menuFileKind } from '../services/menuExtraction'
+import { extractionAvailable, extractionSetupNotice, menuFileKind } from '../services/menuExtraction'
 import '../assets/admin.css'
 
 const steps = [
@@ -210,7 +210,7 @@ onUnmounted(() => {
        <button v-if="extracting" type="button" class="admin-secondary" @click="cancelExtraction">Cancel extraction</button>
        <button v-else type="button" class="primary-button" :disabled="!extractionAvailable || !canExtract || adding" @click="generateMenu">{{ failedBatch ? 'Retry failed batch' : cancelled ? 'Resume extraction' : 'Generate' }}</button>
       </div>
-      <p v-if="!extractionAvailable" class="admin-notice">{{ localExtractionNotice }}</p>
+      <p v-if="!extractionAvailable" class="admin-notice">{{ extractionSetupNotice }}</p>
      </section>
      <h2 class="admin-section-title"><AppIcon name="restaurant" />Restaurant information</h2>
      <AdminRestaurantFields :draft="draft" />

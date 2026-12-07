@@ -27,7 +27,31 @@ On Pages, open `https://<owner>.github.io/<repository>/#/demo` for the original 
 
 To build and preview the Pages variant locally, run `npm run build:pages -- --base /<repository>/` followed by `npm run preview -- --base /<repository>/`. Use `/` as the base when the site is hosted at the domain root.
 
-The Pages site supports JSON import, editing, preview, and browser-local links and QR codes. Run the local workspace and Express server for Groq extraction. GitHub Pages serves static files, so the Groq key stays in the local server's `.env`. Public links for uploaded menus require hosted menu storage.
+The Pages site supports JSON import, editing, preview, and browser-local links and QR codes. Connect a Render backend to enable Groq extraction on Pages. Public links for uploaded menus require hosted menu storage.
+
+## Deploy the extraction API to Render
+
+Create a **Node Web Service** from the `main` branch of this repository.
+
+| Render field | Value |
+| --- | --- |
+| Root Directory | Leave blank to use the repository root |
+| Build Command | `npm ci --omit=dev` |
+| Start Command | `node server/index.js` |
+| Health Check Path | `/health` |
+| `GROQ_API_KEY` | Your Groq key, saved in Render's Environment tab |
+| `ALLOWED_ORIGIN` | `https://hochi0427.github.io` |
+| `NODE_VERSION` | `24.14.0` |
+
+Render supplies `PORT`. The backend binds to `0.0.0.0` on Render and defaults to `127.0.0.1:3001` locally. Enter only the frontend origin for `ALLOWED_ORIGIN`, with no path or trailing slash. CORS controls browser access. A public extraction service does not yet authenticate users.
+
+Once `https://<your-service>.onrender.com/health` returns `{"status":"ok"}`, rebuild GitHub Pages with the public backend URL. For the `gh-pages` branch deploy, use:
+
+```sh
+VITE_MENU_API_URL=https://your-service.onrender.com npm run deploy
+```
+
+Replace `your-service` with the Render service name before running the command. If you use the GitHub Actions Pages workflow instead, set the repository Actions variable `VITE_MENU_API_URL` to the same URL and rerun **Deploy to GitHub Pages**. Keep the Groq key in Render's server environment.
 
 ## Restaurant workspace
 
@@ -45,7 +69,7 @@ The version 1 draft has a `restaurant` record (`name`, `coverImage`, `currency`)
 2. Run `npm run dev:api` in one terminal (Express listens on `127.0.0.1:3001`). Run `npm run dev` in another. Vite proxies `/api` to Express.
 3. Open `/admin` on the Vite Local URL. Upload up to 30 total pages across PDFs and photos (up to 25 MB per original file), then click **Generate**. PDF.js renders every page on-device; unlock password-protected files before uploading. If a preview fails, retry that page or remove its file. If extraction fails, retry the batch without repeating completed pages. Check the thumbnails, duplicate and conflict flags, and mobile preview before creating a local menu link.
 
-`POST /api/menu/extract` accepts one JSON `text` page or one multipart `image` and returns a queue job ID. The dashboard polls `GET /api/menu/extract/:id` and can cancel with `DELETE`. A repeated `X-Menu-Job-Id` for the same submission does not re-run it. PDF.js reconstructs readable text locally; scans use Vision. The backend allows one Groq call at a time, reserves input plus output against a rolling 8,000-token budget, and also honors Groq’s rate headers and `Retry-After`. A 429 is retried up to three times. Oversized or still-truncated pages are split into smaller sections for review, and completed pages and sections are kept for retry in the current dashboard session. Backend logs include redacted provider errors and token counts. The endpoint is local-only; add authentication and spending controls before hosting. Public publishing still requires durable storage and hosted restaurant-specific URLs.
+`POST /api/menu/extract` accepts one JSON `text` page or one multipart `image` and returns a queue job ID. The dashboard polls `GET /api/menu/extract/:id` and can cancel with `DELETE`. A repeated `X-Menu-Job-Id` for the same submission does not re-run it. PDF.js reconstructs readable text locally; scans use Vision. The backend allows one Groq call at a time, reserves input plus output against a rolling 8,000-token budget, and also honors Groq’s rate headers and `Retry-After`. A 429 is retried up to three times. Oversized or still-truncated pages are split into smaller sections for review, and completed pages and sections are kept for retry in the current dashboard session. Backend logs include redacted provider errors and token counts.
 
 Run `npm run test:api` for localhost HTTP tests with a test-only SDK fixture. No Groq key is required for those tests.
 

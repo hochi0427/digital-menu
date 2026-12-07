@@ -37,15 +37,32 @@ function localRequest(request, response, next) {
  next()
 }
 
-export function createMenuApi(client, queueOptions = {}) {
+export function createMenuApi(client, queueOptions = {}, { hosted = false, allowedOrigin } = {}) {
  const app = express()
  app.disable('x-powered-by')
+ app.get('/health', (request, response) => response.json({ status: 'ok' }))
+ app.use('/api/menu/extract', (request, response, next) => {
+  if (!hosted) return localRequest(request, response, next)
+
+  response.vary('Origin')
+  if (!allowedOrigin || request.get('origin') !== allowedOrigin) {
+   return response.status(403).json({ error: 'This dashboard origin is not allowed to use menu extraction.' })
+  }
+
+  response.set('Access-Control-Allow-Origin', allowedOrigin)
+  if (request.method === 'OPTIONS') {
+   response.set('Access-Control-Allow-Methods', 'GET, POST, DELETE')
+   response.set('Access-Control-Allow-Headers', 'Content-Type, X-Menu-Job-Id')
+   return response.status(204).end()
+  }
+  next()
+ })
  let pending = 0
  const queue = createMenuRequestQueue({
   ...queueOptions,
   execute: (plan, signal, observe, reportUsage) => extractPlannedMenu(client, plan, signal, observe, reportUsage),
  })
- app.post('/api/menu/extract', localRequest, (request, response, next) => {
+ app.post('/api/menu/extract', (request, response, next) => {
   response.set('Cache-Control', 'no-store')
   if (!request.is(['multipart/form-data', 'application/json'])) return response.status(400).json({ error: 'Send paginated menu images or one page of selectable PDF text.' })
   if (pending >= 16) return response.status(503).json({ error: 'Too many page uploads are in progress. Try again shortly.' })
@@ -68,7 +85,7 @@ export function createMenuApi(client, queueOptions = {}) {
    }
    images.push({ buffer: file.buffer, mime })
   }
-  if (!client) return response.status(503).json({ error: 'Set GROQ_API_KEY in the server .env file and restart the backend.' })
+  if (!client) return response.status(503).json({ error: 'Set GROQ_API_KEY in the server environment and restart the backend.' })
   const sectionDepth = /^[1-3]$/.test(request.query.section ?? '') ? Number(request.query.section) : 0
   const plan = planMenuExtraction({ images, text, extended: request.query.budget === 'extended', sectionDepth })
   const id = request.get('x-menu-job-id') ?? randomUUID()
@@ -81,7 +98,7 @@ export function createMenuApi(client, queueOptions = {}) {
    response.status(error.status ?? 500).json({ error: error.status ? error.message : 'Could not queue the page.', code: error.code })
   }
  })
- app.get('/api/menu/extract/:id', localRequest, (request, response) => {
+ app.get('/api/menu/extract/:id', (request, response) => {
   response.set('Cache-Control', 'no-store')
   const job = queue.get(request.params.id)
   if (!job) return response.status(404).json({ error: 'This extraction job is no longer available.' })
@@ -89,7 +106,7 @@ export function createMenuApi(client, queueOptions = {}) {
   const state = queue.snapshot(job)
   response.json(job.status === 'complete' ? { ...state, menus: job.menus, menu: job.menus[0] } : state)
  })
- app.delete('/api/menu/extract/:id', localRequest, (request, response) => {
+ app.delete('/api/menu/extract/:id', (request, response) => {
   queue.cancel(request.params.id)
   response.status(204).end()
  })

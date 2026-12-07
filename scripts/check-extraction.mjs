@@ -183,21 +183,21 @@ test('merges categories in first-seen order and flags duplicates without droppin
  assert.equal(first.categories[0].items[0].currency, null)
 })
 
-async function startApi(client, context, queueOptions = {}) {
- const server = createMenuApi(client, { windowMs: 25, requestSpacingMs: 0, retryBaseSeconds: 0.002, ...queueOptions }).listen(0, '127.0.0.1')
+async function startApi(client, context, queueOptions = {}, accessOptions) {
+ const server = createMenuApi(client, { windowMs: 25, requestSpacingMs: 0, retryBaseSeconds: 0.002, ...queueOptions }, accessOptions).listen(0, '127.0.0.1')
  await once(server, 'listening')
  context.after(() => new Promise(resolve => server.close(resolve)))
  return `http://127.0.0.1:${server.address().port}/api/menu/extract`
 }
 
-async function finishJob(accepted) {
+async function finishJob(accepted, headers) {
  if (accepted.status !== 202) return accepted
  const { id } = await accepted.json()
  const url = new URL(accepted.url)
  url.pathname += `/${id}`
  url.search = ''
  for (let attempt = 0; attempt < 150; attempt++) {
-  const response = await fetch(url)
+  const response = await fetch(url, { headers })
   if (!response.ok || ['complete', 'cancelled'].includes((await response.clone().json()).status)) return response
   await wait(5)
  }
@@ -244,6 +244,48 @@ test('missing API key returns a helpful setup error', async context => {
  const response = await upload(endpoint)
  assert.equal(response.status, 503)
  assert.match((await response.json()).error, /GROQ_API_KEY/)
+})
+
+test('hosted API allows GitHub Pages preflights, uploads, polling, and cancellation', async context => {
+ const origin = 'https://hochi0427.github.io'
+ const headers = { Origin: origin }
+ const client = { chat: { completions: { async create() {
+  return { choices: [{ finish_reason: 'stop', message: { content: JSON.stringify(result) } }] }
+ } } } }
+ const endpoint = await startApi(client, context, {}, { hosted: true, allowedOrigin: origin })
+ const health = await fetch(new URL('/health', endpoint))
+ assert.deepEqual(await health.json(), { status: 'ok' })
+ const jobId = 'hosted-test-job-id'
+ const jobUrl = `${endpoint}/${jobId}`
+
+ for (const [url, method] of [[endpoint, 'POST'], [jobUrl, 'DELETE']]) {
+  const preflight = await fetch(url, {
+   method: 'OPTIONS',
+   headers: { ...headers, 'Access-Control-Request-Method': method, 'Access-Control-Request-Headers': 'content-type,x-menu-job-id' },
+  })
+  assert.equal(preflight.status, 204)
+  assert.equal(preflight.headers.get('access-control-allow-origin'), origin)
+  assert.match(preflight.headers.get('access-control-allow-methods'), new RegExp(method))
+  assert.match(preflight.headers.get('access-control-allow-headers'), /X-Menu-Job-Id/i)
+ }
+
+ const denied = await fetch(endpoint, { method: 'OPTIONS', headers: { Origin: 'https://example.test' } })
+ assert.equal(denied.status, 403)
+ assert.equal(denied.headers.get('access-control-allow-origin'), null)
+ assert.equal((await upload(endpoint)).status, 403)
+ const accepted = await upload(endpoint, { headers: { ...headers, 'X-Menu-Job-Id': jobId } })
+ assert.equal(accepted.status, 202)
+ assert.equal(accepted.headers.get('access-control-allow-origin'), origin)
+ const done = await finishJob(accepted, headers)
+ assert.equal(done.status, 200)
+ assert.equal(done.headers.get('access-control-allow-origin'), origin)
+ assert.equal((await done.json()).menu.categories[0].items[0].name, '枝豆')
+ const cancelled = await fetch(jobUrl, { method: 'DELETE', headers })
+ assert.equal(cancelled.status, 204)
+ assert.equal(cancelled.headers.get('access-control-allow-origin'), origin)
+ const invalid = await upload(endpoint, { content: 'invalid image', headers })
+ assert.equal(invalid.status, 415)
+ assert.equal(invalid.headers.get('access-control-allow-origin'), origin)
 })
 
 test('sends PDF text without images and retries with an explicit higher budget', async context => {
