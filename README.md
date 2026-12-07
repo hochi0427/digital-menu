@@ -1,6 +1,7 @@
 # Din Tai Fung digital menu
-
-A mobile-first Vue 3 + Vite UX prototype based on the supplied Figma screenshot. The menu stays within a centered 402px container on desktop and adapts to smaller phone screens. Only the horizontal category navigation sticks; the header and hero scroll away.
+Demo URL: https://hochi0427.github.io/digital-menu/#/demo
+Admin URL: https://hochi0427.github.io/digital-menu/#/admin
+mobile-first Vue 3 + Vite UX prototype based on the supplied Figma screenshot. The menu stays within a centered 402px container on desktop and adapts to smaller phone screens. Only the horizontal category navigation sticks; the header and hero scroll away.
 
 ## Run locally
 
